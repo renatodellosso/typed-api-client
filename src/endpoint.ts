@@ -58,7 +58,7 @@ function fetchWrapper(
 	method: HttpMethod,
 	body?: any,
 	searchParams?: any,
-) {
+): Promise<Response> {
 	const urlObj = new URL(url);
 	if (searchParams) {
 		for (const key in searchParams) {
@@ -66,7 +66,7 @@ function fetchWrapper(
 		}
 	}
 
-	return globalThis.fetch(urlObj, {
+	return fetch(urlObj, {
 		method,
 		headers: {
 			"Content-Type": "application/json",
@@ -103,7 +103,7 @@ export function finalizeEndpoint<
 	const endpointFunc = async (
 		body: Input<TBodySchema>,
 		searchParams: Input<TSearchParamSchema>,
-	) => {
+	): Promise<ApiResponse<TReturn>> => {
 		if (!endpoint.bodySchema && endpoint.searchParamSchema) {
 			// Adjust parameters if only searchParams is defined
 			searchParams = body as unknown as Input<TSearchParamSchema>;
@@ -114,10 +114,11 @@ export function finalizeEndpoint<
 			endpoint.method,
 			body,
 			searchParams,
-		).then((res) => ({
-			...res,
-			json: () => res.json() as Promise<TReturn>,
-		})) as Promise<ApiResponse<TReturn>>;
+		).then((res) => {
+			const baseJson = res.json.bind(res);
+			(res as ApiResponse<TReturn>).json = () => baseJson() as Promise<TReturn>;
+			return res;
+		}) as Promise<ApiResponse<TReturn>>;
 	};
 
 	return Object.assign(endpointFunc, endpoint) as Endpoint<

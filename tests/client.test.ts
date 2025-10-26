@@ -2,6 +2,12 @@ import z from "zod";
 import { initApiClient, ApiSchema, dynamicRoute } from "../src/client";
 import { GET, PATCH, POST, PUT } from "../src/helpers";
 
+const baseFetch = fetch;
+
+afterEach(() => {
+	global.fetch = baseFetch;
+});
+
 describe("ApiClient", () => {
 	it("populates URLs", async () => {
 		const api = {
@@ -133,6 +139,21 @@ describe("ApiClient", () => {
 
 		expect(res.status).toBe(200);
 		expect(data.success).toBe(true);
+	});
+
+	it("provides a full response", async () => {
+		const api = {
+			api: {
+				get: GET<{ full: string }>(),
+			},
+		} satisfies ApiSchema;
+
+		initApiClient(api, "https://randomuser.me/");
+
+		const res = await api.api.get();
+
+		expect(res.status).toBe(200);
+		expect(res.ok).toBe(true);
 	});
 });
 
